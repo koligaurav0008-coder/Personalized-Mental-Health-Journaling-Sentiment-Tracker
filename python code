@@ -1,0 +1,63 @@
+import datetime
+import pandas as pd
+from textblob import TextBlob
+import matplotlib.pyplot as plt
+
+class MentalHealthTracker:
+    def __init__(self):
+        self.data_file = 'mood_journal.csv'
+        try:
+            self.df = pd.read_csv(self.data_file)
+        except FileNotFoundError:
+            self.df = pd.DataFrame(columns=['date', 'entry', 'sentiment', 'subjectivity'])
+
+    def add_entry(self, text):
+        # Analyze sentiment: Polarity (-1 to 1) and Subjectivity (0 to 1)
+        analysis = TextBlob(text)
+        sentiment = analysis.sentiment.polarity
+        subjectivity = analysis.sentiment.subjectivity
+        
+        new_row = {
+            'date': datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+            'entry': text,
+            'sentiment': sentiment,
+            'subjectivity': subjectivity
+        }
+        
+        self.df = pd.concat([self.df, pd.DataFrame([new_row])], ignore_index=True)
+        self.df.to_csv(self.data_file, index=False)
+        print(f"Entry saved. Detected Sentiment: {self.get_mood_label(sentiment)}")
+
+    def get_mood_label(self, score):
+        if score > 0.5: return "Very Positive"
+        if score > 0: return "Slightly Positive"
+        if score == 0: return "Neutral"
+        if score > -0.5: return "Slightly Negative"
+        return "Very Negative"
+
+    def visualize_trends(self):
+        if self.df.empty:
+            print("No data to visualize.")
+            return
+        
+        self.df['date'] = pd.to_datetime(self.df['date'])
+        plt.figure(figsize=(10, 5))
+        plt.plot(self.df['date'], self.df['sentiment'], marker='o', color='mediumpurple')
+        plt.axhline(0, color='red', linestyle='--', alpha=0.3) # Neutral baseline
+        plt.title('Mood Trend Over Time')
+        plt.xlabel('Date')
+        plt.ylabel('Sentiment Score (Negative < 0 > Positive)')
+        plt.grid(True, alpha=0.3)
+        plt.show()
+
+# --- Example Usage ---
+tracker = MentalHealthTracker()
+
+print("--- Welcome to your AI Journal ---")
+user_input = input("How are you feeling today? ")
+tracker.add_entry(user_input)
+
+# To see your history:
+view_history = input("Would you like to see your mood trend graph? (y/n): ")
+if view_history.lower() == 'y':
+    tracker.visualize_trends()
